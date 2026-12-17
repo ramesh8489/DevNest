@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DevNest – Redirecting</title>
+    <script>
+      (function () {
+        try {
+          var base = '/';
+          var target =
+            window.location.pathname +
+            window.location.search +
+            window.location.hash;
+          sessionStorage.setItem('devnest_spa_redirect', target);
+          window.location.replace(window.location.origin + base);
+        } catch (e) {
+          window.location.replace('/');
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
