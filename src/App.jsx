@@ -42,6 +42,7 @@ export default function App() {
     authReady,
     currentUser,
     users,
+    isSupabaseMode,
     isAuthenticated,
     isAdmin,
     login,
@@ -61,7 +62,7 @@ export default function App() {
     checkForUpdates,
   } = usePwa();
   const { profile, isProfileConfigured, updateProfile, resetProfile } =
-    useProfile();
+    useProfile(currentUser?.id || null);
   const {
     projects,
     customCategories,
@@ -89,7 +90,7 @@ export default function App() {
     importProjectsJson,
     clearAllProjects,
     restoreSampleProjects,
-  } = useProjects();
+  } = useProjects(currentUser?.id || null);
 
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -454,6 +455,7 @@ export default function App() {
               <Suspense fallback={<RouteLoader />}>
                 <AuthPage
                   mode="login"
+                  isSupabaseMode={isSupabaseMode}
                   isDark={isDark}
                   onToggleTheme={toggleTheme}
                   onLogin={login}
@@ -474,6 +476,7 @@ export default function App() {
               <Suspense fallback={<RouteLoader />}>
                 <AuthPage
                   mode="register"
+                  isSupabaseMode={isSupabaseMode}
                   isDark={isDark}
                   onToggleTheme={toggleTheme}
                   onLogin={login}

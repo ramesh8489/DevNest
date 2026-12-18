@@ -10,6 +10,15 @@ import {
   registerUser,
   stripPrivateUserFields,
 } from '../services/authService';
+import { isSupabaseConfigured, supabase } from '../services/supabaseClient';
+import {
+  deleteSupabaseProfile,
+  fetchSupabaseAuthState,
+  registerWithSupabase,
+  signInWithSupabase,
+  signOutSupabase,
+  updateSupabasePassword,
+} from '../services/supabaseDataService';
 
 export function useAuth() {
   const [authReady, setAuthReady] = useState(false);
@@ -30,6 +39,40 @@ export function useAuth() {
 
   useEffect(() => {
     let mounted = true;
+
+    if (isSupabaseConfigured && supabase) {
+      fetchSupabaseAuthState().then((state) => {
+        if (!mounted) return;
+        setCurrentUser(state.currentUser);
+        setUsers(state.users);
+        setDefaultAdminActive(false);
+        setAuthReady(true);
+      });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!mounted) return;
+        if (!session?.user) {
+          setCurrentUser(null);
+          setUsers([]);
+          setAuthReady(true);
+          return;
+        }
+        fetchSupabaseAuthState().then((state) => {
+          if (!mounted) return;
+          setCurrentUser(state.currentUser);
+          setUsers(state.users);
+          setAuthReady(true);
+        });
+      });
+
+      return () => {
+        mounted = false;
+        subscription.unsubscribe();
+      };
+    }
+
     ensureAuthInitialized().then((rawUsers) => {
       if (!mounted) return;
       syncStateFromUsers(rawUsers);
@@ -41,30 +84,52 @@ export function useAuth() {
   }, [syncStateFromUsers]);
 
   const login = useCallback(async (credentials) => {
+    if (isSupabaseConfigured) {
+      const result = await signInWithSupabase(credentials);
+      if (result.ok) {
+        setUsers(result.users);
+        setCurrentUser(result.user);
+        setDefaultAdminActive(false);
+      }
+      return result;
+    }
+
     const result = await authenticateUser(credentials);
     if (result.ok) {
       setUsers(result.users);
       setCurrentUser(result.user);
-      setDefaultAdminActive(
-        isDefaultAdminPasswordStillActive(result.users)
-      );
+      setDefaultAdminActive(isDefaultAdminPasswordStillActive(result.users));
     }
     return result;
   }, []);
 
   const register = useCallback(async (details) => {
+    if (isSupabaseConfigured) {
+      const result = await registerWithSupabase(details);
+      if (result.ok && !result.needsEmailConfirmation) {
+        setUsers(result.users);
+        setCurrentUser(result.user);
+        setDefaultAdminActive(false);
+      }
+      return result;
+    }
+
     const result = await registerUser(details);
     if (result.ok) {
       setUsers(result.users);
       setCurrentUser(result.user);
-      setDefaultAdminActive(
-        isDefaultAdminPasswordStillActive(result.users)
-      );
+      setDefaultAdminActive(isDefaultAdminPasswordStillActive(result.users));
     }
     return result;
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    if (isSupabaseConfigured) {
+      await signOutSupabase();
+      setCurrentUser(null);
+      setUsers([]);
+      return;
+    }
     logoutSession();
     setCurrentUser(null);
   }, []);
@@ -74,6 +139,20 @@ export function useAuth() {
       if (!currentUser) {
         return { ok: false, error: 'You must be signed in.' };
       }
+      if (isSupabaseConfigured) {
+        const result = await updateSupabasePassword({
+          email: currentUser.email,
+          currentPassword,
+          newPassword,
+          confirmNewPassword,
+        });
+        if (result.ok) {
+          setUsers(result.users);
+          setCurrentUser(result.user);
+        }
+        return result;
+      }
+
       const result = await changeUserPassword({
         userId: currentUser.id,
         currentPassword,
@@ -83,9 +162,7 @@ export function useAuth() {
       if (result.ok) {
         setUsers(result.users);
         setCurrentUser(result.user);
-        setDefaultAdminActive(
-          isDefaultAdminPasswordStillActive(result.users)
-        );
+        setDefaultAdminActive(isDefaultAdminPasswordStillActive(result.users));
       }
       return result;
     },
@@ -97,6 +174,17 @@ export function useAuth() {
       if (!currentUser) {
         return { ok: false, error: 'You must be signed in.' };
       }
+      if (isSupabaseConfigured) {
+        if (currentUser.role !== 'admin') {
+          return { ok: false, error: 'Only an Admin account can remove users.' };
+        }
+        const result = await deleteSupabaseProfile(targetUserId);
+        if (result.ok) {
+          setUsers(result.users);
+        }
+        return result;
+      }
+
       const result = await deleteRegisteredUser({
         actingAdminId: currentUser.id,
         targetUserId,
@@ -114,6 +202,7 @@ export function useAuth() {
     currentUser,
     users,
     defaultAdminActive,
+    isSupabaseMode: isSupabaseConfigured,
     isAuthenticated: Boolean(currentUser),
     isAdmin: currentUser?.role === 'admin',
     login,

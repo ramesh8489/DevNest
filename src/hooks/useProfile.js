@@ -4,34 +4,68 @@ import {
   loadProfileFromStorage,
   saveProfileToStorage,
 } from '../services/storageService';
+import { isSupabaseConfigured } from '../services/supabaseClient';
+import {
+  loadSupabaseDeveloperProfile,
+  saveSupabaseDeveloperProfile,
+} from '../services/supabaseDataService';
 import { createEmptyProfile } from '../utils/constants';
 import { sanitizeProfileRecord } from '../utils/validation';
 
-export function useProfile() {
-  const [profile, setProfile] = useState(() => loadProfileFromStorage());
+export function useProfile(userId = null) {
+  const [profile, setProfile] = useState(() =>
+    isSupabaseConfigured ? createEmptyProfile() : loadProfileFromStorage()
+  );
   const isFirstRender = useRef(true);
 
   useEffect(() => {
+    if (isSupabaseConfigured) {
+      if (!userId) {
+        setProfile(createEmptyProfile());
+        return;
+      }
+      let active = true;
+      loadSupabaseDeveloperProfile(userId).then((loaded) => {
+        if (active) setProfile(loaded);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
     saveProfileToStorage(profile);
-  }, [profile]);
+  }, [profile, userId]);
 
-  const updateProfile = useCallback((formValues) => {
-    const sanitized = sanitizeProfileRecord({
-      ...formValues,
-      updatedAt: new Date().toISOString(),
-    });
-    setProfile(sanitized);
-    return sanitized;
-  }, []);
+  const updateProfile = useCallback(
+    (formValues) => {
+      const sanitized = sanitizeProfileRecord({
+        ...formValues,
+        updatedAt: new Date().toISOString(),
+      });
+      setProfile(sanitized);
+      if (isSupabaseConfigured && userId) {
+        saveSupabaseDeveloperProfile(userId, sanitized);
+      } else {
+        saveProfileToStorage(sanitized);
+      }
+      return sanitized;
+    },
+    [userId]
+  );
 
   const resetProfile = useCallback(() => {
-    clearProfileStorage();
-    setProfile(createEmptyProfile());
-  }, []);
+    const empty = createEmptyProfile();
+    setProfile(empty);
+    if (isSupabaseConfigured && userId) {
+      saveSupabaseDeveloperProfile(userId, empty);
+    } else {
+      clearProfileStorage();
+    }
+  }, [userId]);
 
   const isProfileConfigured = useMemo(() => {
     return Boolean(

@@ -16,6 +16,7 @@ import BrandLogo from '../components/BrandLogo';
 
 export default function AuthPage({
   mode = 'login',
+  isSupabaseMode = false,
   isDark,
   onToggleTheme,
   onLogin,
@@ -76,6 +77,15 @@ export default function AuthPage({
         if (!res.ok) {
           setErrors(res.errors || {});
           setFormError(res.error || '');
+          return;
+        }
+        if (res.needsEmailConfirmation) {
+          showToast?.({
+            type: 'info',
+            title: 'Verify Your Email',
+            message: 'Check your inbox for a confirmation link, then sign in.',
+          });
+          navigate('/login', { replace: true });
           return;
         }
         showToast?.({
@@ -161,8 +171,12 @@ export default function AuthPage({
             </h1>
             <p className="small mb-0" style={{ color: 'var(--dn-text-muted)' }}>
               {isRegister
-                ? 'Register a local developer account to access the workspace.'
-                : 'Sign in with your registered account or the Admin account.'}
+                ? isSupabaseMode
+                  ? 'Create a cloud-synced developer account (the first user becomes Admin).'
+                  : 'Register a local developer account to access the workspace.'
+                : isSupabaseMode
+                  ? 'Sign in with your registered email and password.'
+                  : 'Sign in with your registered account or the Admin account.'}
             </p>
           </div>
 
@@ -238,23 +252,29 @@ export default function AuthPage({
             ) : (
               <div>
                 <label htmlFor="auth-identifier" className="form-label small fw-semibold">
-                  Email or Username
+                  {isSupabaseMode ? 'Email Address' : 'Email or Username'}
                 </label>
                 <div className="dn-search-box position-relative">
                   <Mail size={16} className="dn-search-icon" aria-hidden="true" />
                   <input
                     id="auth-identifier"
-                    type="text"
+                    type={isSupabaseMode ? 'email' : 'text'}
                     className={`form-control dn-input ${
                       errors.identifier ? 'is-invalid' : ''
                     }`}
-                    placeholder="Enter your email or username"
+                    placeholder={
+                      isSupabaseMode
+                        ? 'you@example.com'
+                        : 'Enter your email or username'
+                    }
                     value={identifier}
                     onChange={(e) => {
                       setIdentifier(e.target.value);
                       clearErrors('identifier');
                     }}
-                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    autoComplete={isSupabaseMode ? 'email' : 'off'}
                   />
                 </div>
                 {errors.identifier && (
@@ -363,7 +383,9 @@ export default function AuthPage({
             className="text-center mb-0 mt-4"
             style={{ fontSize: '0.74rem', color: 'var(--dn-text-faint)' }}
           >
-            Frontend-only workspace authentication with salted SHA-256 hashes stored locally in your browser.
+            {isSupabaseMode
+              ? 'Cloud-synced workspace authentication & storage powered by Supabase.'
+              : 'Frontend-only workspace authentication with salted SHA-256 hashes stored locally in your browser.'}
           </p>
         </div>
       </main>
