@@ -29,6 +29,7 @@ import {
   getLocalStorageUsageBytes,
   parseAndValidateImportJson,
 } from '../services/storageService';
+import { isSupabaseConfigured } from '../services/supabaseClient';
 import { APP_INFO } from '../utils/constants';
 import { formatDateTime } from '../utils/dateUtils';
 
@@ -1007,7 +1008,9 @@ function SettingsPage({
                 <div className="d-flex align-items-center justify-content-between mb-3">
                   <h4 className="h6 fw-bold dn-heading d-flex align-items-center gap-2 mb-0">
                     <Users size={16} style={{ color: 'var(--dn-cyan)' }} />
-                    <span>Local Accounts ({(auth.users || []).length})</span>
+                    <span>
+                      {isSupabaseConfigured ? 'Registered Accounts' : 'Local Accounts'} ({(auth.users || []).length})
+                    </span>
                   </h4>
                 </div>
                 <div className="d-flex flex-column gap-2">
@@ -1084,7 +1087,7 @@ function SettingsPage({
               Danger Zone
             </h3>
             <p className="small mb-0" style={{ color: 'var(--dn-text-muted)' }}>
-              Permanently remove all {projectsCount} saved project{projectsCount === 1 ? '' : 's'} and custom categories from browser LocalStorage.
+              Permanently remove all {projectsCount} saved project{projectsCount === 1 ? '' : 's'} and custom categories{isSupabaseConfigured ? ' from your Supabase workspace' : ' from browser LocalStorage'}.
             </p>
           </div>
           <button
@@ -1100,7 +1103,10 @@ function SettingsPage({
       </section>
 
       <div className="text-center small" style={{ color: 'var(--dn-text-faint)' }}>
-        {APP_INFO.name} v{APP_INFO.version} &middot; Frontend-only LocalStorage Workspace
+        {APP_INFO.name} v{APP_INFO.version} &middot;{' '}
+        {isSupabaseConfigured
+          ? 'Cloud-synced Supabase Workspace'
+          : 'Frontend-only LocalStorage Workspace'}
       </div>
 
       <ConfirmModal

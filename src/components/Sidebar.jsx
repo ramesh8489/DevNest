@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
 import BrandLogo from './BrandLogo';
+import { isSupabaseConfigured } from '../services/supabaseClient';
 
 function Sidebar({
   isOpen,
@@ -263,7 +264,9 @@ function Sidebar({
               className="mt-2"
               style={{ fontSize: '0.73rem', color: 'var(--dn-text-muted)' }}
             >
-              Stored locally in browser LocalStorage
+              {isSupabaseConfigured
+                ? 'Synced with Supabase Cloud'
+                : 'Stored locally in browser LocalStorage'}
             </div>
           </div>
 
